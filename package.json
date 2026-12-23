@@ -41,7 +41,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "css-selector-parser": "^3.3.0"
+    "css-selector-parser": "^4.0.0"
   },
   "devDependencies": {
     "@appium/oxc-config": "^2.0.0-beta.3",
