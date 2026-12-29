@@ -90,6 +90,16 @@ describe('normalizeCssSelector', function () {
       assert.throws(() => normalizeCssSelector('[unknown="x"]', zeroOneSchema), /not a valid attribute/);
     });
 
+    it('should reject non-equality operators on boolean attributes', function () {
+      for (const selector of ['[visible*="true"]', '[visible^="1"]', '[visible$="0"]', '[visible~="true"]']) {
+        assert.throws(
+          () => normalizeCssSelector(selector, zeroOneSchema),
+          /Unsupported CSS attribute operator .* for boolean attribute 'visible'/,
+        );
+      }
+      assert.strictEqual(normalizeCssSelector('[visible="true"]', zeroOneSchema).rule.attributes[0].value, '1');
+    });
+
     it('should preserve raw id values without platform mapping', function () {
       const parsed = normalizeCssSelector('#my-id', zeroOneSchema);
       assert.strictEqual(parsed.rule.id, 'my-id');

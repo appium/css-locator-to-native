@@ -135,7 +135,7 @@ if (strategy === 'css selector') {
 
 Matches the subset accepted by existing Appium drivers:
 
-- Tags (including `*`), `#id`, classes, attribute selectors (`=`, `*=`, `^=`, `$=`, `~=`)
+- Tags (including `*`), `#id`, classes, attribute selectors (`=`, `*=`, `^=`, `$=`, `~=`; `boolean` attributes accept only `=` or no value)
 - Child (`>`) and descendant (space) combinators
 - Pseudo-classes accepted as attributes per schema (e.g. `:visible`, `:nth-child(2)`)
 - First comma-separated rule only (additional rules are ignored)

@@ -118,6 +118,11 @@ function normalizeEntity(
 
   switch (definition.type) {
     case 'boolean': {
+      if (operator && operator !== '=') {
+        throw new UnsupportedSelectorError(
+          `Unsupported CSS attribute operator '${operator}' for boolean attribute '${canonicalName}'.`,
+        );
+      }
       const coerced = coerceBoolean(value, canonicalName, schema.booleanFormat);
       const attr: ParsedAttribute = {
         name: canonicalName.toLowerCase(),
