@@ -59,35 +59,82 @@ function readStringValue(
   throw new UnsupportedSelectorError(`${context} does not support substitution values.`);
 }
 
-function normalizePseudoArgument(pseudo: AstPseudoClass): AstPseudoClass['argument'] {
-  const lowerName = pseudo.name.toLowerCase();
-  const {argument} = pseudo;
-  if (
-    pseudo.name === lowerName ||
-    !REGISTERED_PSEUDO_CLASSES.has(lowerName) ||
-    (argument && argument.type !== 'String')
-  ) {
-    return argument;
+function isIdentChar(ch: string): boolean {
+  return /[a-zA-Z0-9_-]|\\/.test(ch) || ch.charCodeAt(0) >= 0x80;
+}
+
+/**
+ * Lowercases registered pseudo-class names outside strings, escapes, and attribute brackets so
+ * `css-selector-parser` applies their real grammar (Formula, FormulaOfSelector, Selector)
+ * directly instead of misparsing them as unknown pseudo-classes.
+ */
+function lowercaseRegisteredPseudoNames(selector: string): string {
+  let result = '';
+  let quote: string | null = null;
+  let bracketDepth = 0;
+
+  for (let i = 0; i < selector.length;) {
+    const ch = selector[i];
+    if (ch === '\\' && i + 1 < selector.length) {
+      result += selector.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    if (quote) {
+      result += ch;
+      if (ch === quote) {
+        quote = null;
+      }
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      result += ch;
+      i++;
+      continue;
+    }
+    if (ch === '[') {
+      bracketDepth++;
+      result += ch;
+      i++;
+      continue;
+    }
+    if (ch === ']' && bracketDepth > 0) {
+      bracketDepth--;
+      result += ch;
+      i++;
+      continue;
+    }
+    if (ch === ':' && bracketDepth === 0) {
+      // Preserve pseudo-elements (`::name`).
+      if (selector[i + 1] === ':') {
+        result += '::';
+        i += 2;
+        continue;
+      }
+      let end = i + 1;
+      while (end < selector.length && /[a-zA-Z-]/.test(selector[end])) {
+        end++;
+      }
+      const name = selector.slice(i + 1, end);
+      const lower = name.toLowerCase();
+      const next = end < selector.length ? selector[end] : '';
+      if (name && REGISTERED_PSEUDO_CLASSES.has(lower) && (!next || !isIdentChar(next))) {
+        result += `:${lower}`;
+        i = end;
+        continue;
+      }
+    }
+    result += ch;
+    i++;
   }
 
-  const rawArg = argument ? `(${argument.value})` : '';
-  const reparsed = parseCssSelector(`:${lowerName}${rawArg}`);
-  const rule = reparsed.rules[0];
-  const item = rule?.items[0];
-  if (
-    reparsed.rules.length !== 1 ||
-    !rule ||
-    rule.nestedRule ||
-    rule.items.length !== 1 ||
-    item?.type !== 'PseudoClass'
-  ) {
-    throw new Error(`Invalid pseudo-class argument for ':${pseudo.name}'.`);
-  }
-  return item.argument;
+  return result;
 }
 
 function readPseudoValue(pseudo: AstPseudoClass): string | undefined {
-  const argument = normalizePseudoArgument(pseudo);
+  const {argument} = pseudo;
   if (!argument) {
     return undefined;
   }
@@ -190,7 +237,7 @@ function mapSelector(selector: AstSelector): InternalCssSelector {
 export const cssSelectorParserAdapter: CssParserAdapter = {
   parse(selector: string): InternalCssSelector {
     try {
-      return mapSelector(parseCssSelector(selector));
+      return mapSelector(parseCssSelector(lowercaseRegisteredPseudoNames(selector)));
     } catch (err) {
       if (err instanceof UnsupportedSelectorError) {
         throw err;

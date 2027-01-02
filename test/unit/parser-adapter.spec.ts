@@ -81,12 +81,32 @@ describe('parser adapter', function () {
   });
 
   it('should reject selector-valued pseudo-class arguments', function () {
-    for (const selector of ['button:has(span)', 'button:HAS(span)']) {
+    for (const selector of [
+      'button:has(span)',
+      'button:HAS(span)',
+      'button:HAS(div:nth-child(2))',
+      'button:HAS(a\\)b)',
+    ]) {
       assert.throws(
         () => normalizeCssSelector(selector, zeroOneSchema),
         (err) => err instanceof UnsupportedSelectorError && /Unsupported pseudo-class argument/.test(err.message),
       );
     }
+  });
+
+  it('should reject escaped closing parens and preserve nested parens for mixed-case nth pseudo-classes', function () {
+    for (const selector of ['button:nth-child(2\\))', 'button:NTH-CHILD(2\\))', 'button:NTH-OF-TYPE(2\\))']) {
+      assert.throws(() => normalizeCssSelector(selector, zeroOneSchema), InvalidSelectorError);
+    }
+    assert.throws(
+      () => normalizeCssSelector('button:NTH-CHILD(2 of a:is(.b))', zeroOneSchema),
+      (err) => err instanceof UnsupportedSelectorError && /Unsupported pseudo-class argument/.test(err.message),
+    );
+  });
+
+  it('should not rewrite pseudo-class-like text inside attribute values', function () {
+    const parsed = normalizeCssSelector('button[label=":NTH-CHILD(2)"]', zeroOneSchema);
+    assert.deepStrictEqual(parsed.rule.attributes, [{name: 'label', operator: '=', value: ':NTH-CHILD(2)'}]);
   });
 
   it('should throw InvalidSelectorError for invalid CSS syntax', function () {
